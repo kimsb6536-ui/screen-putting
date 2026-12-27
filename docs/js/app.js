@@ -24,26 +24,28 @@
   /* ---------- 연습 ---------- */
   const pMat = PuttMat.create($('practice-mat'), '퍼팅 매트. 터치하거나 끌어서 공을 좌우로 옮깁니다.');
   let gradedAt = 0;
+  const machine = () => C.machineOf(D.machine);
+  const blank = more => Object.assign({ pos: 0, moved: false, graded: null, step: 1 }, more);
   const half = () => (P().mode === 'retry' ? C.halfCellsFor(5.7) : C.LEVELS[D.level].halfCells);
   const P = () => D.practice;
   if (!C.LEVELS[D.level]) D.level = 'normal';
 
   function newQuestion() {
     const prev = P() && P().q;
-    D.practice = { mode: 'random', q: C.makeQuestion(D.level, prev), pos: 0, moved: false, graded: null };
+    D.practice = blank({ mode: 'random', q: C.makeQuestion(D.level, prev, null, D.slope ? machine() : null) });
     store.save(); drawPractice();
   }
   function startRetry() {
     if (!D.wrongs.length) return;
     const queue = D.wrongs.slice();
-    D.practice = { mode: 'retry', q: queue.shift(), queue, pos: 0, moved: false, graded: null };
+    D.practice = blank({ mode: 'retry', q: queue.shift(), queue });
     store.save(); show('practice');
   }
   function next() {
     const p = P();
     if (p.mode === 'retry' && p.queue.length) {
       const queue = p.queue.slice();
-      D.practice = { mode: 'retry', q: queue.shift(), queue, pos: 0, moved: false, graded: null };
+      D.practice = blank({ mode: 'retry', q: queue.shift(), queue });
       store.save(); drawPractice();
     } else if (p.mode === 'retry') { newQuestion(); show('stats'); }
     else newQuestion();
@@ -56,33 +58,55 @@
     p.moved = true;
     drawPractice();
   }
+  function strikeTo(value) {
+    const p = P(), [lo, hi] = C.LIMITS.strike;
+    if (p.graded || p.step !== 2) return;
+    p.strike = Math.round(Math.max(lo, Math.min(hi, value)) * 10) / 10;
+    p.struck = true;
+    drawPractice();
+  }
+  const ready = p => (p.step === 2 ? p.struck : p.moved);
   function check() {
     const p = P();
-    if (p.graded || !p.moved) return;                 // 중복 채점 방지
+    if (p.graded || !ready(p)) return;                 // 중복 채점 방지
+    if (p.q.h && p.step !== 2) {                       // 높낮이 문제는 공 위치 다음에 칠 거리를 묻는다
+      p.step = 2;
+      if (p.strike == null) p.strike = p.q.distance;
+      store.save(); return drawPractice();
+    }
     const correct = C.answer(p.q.distance, p.q.side, p.q.cups);
     p.graded = Object.assign({ correct }, C.grade(p.pos, correct));
+    if (p.q.h) {
+      const M = machine(), want = C.strike(p.q.distance, p.q.h, M);
+      p.graded.strike = Object.assign({ correct: want, formula: C.strikeFormula(p.q.distance, p.q.h, M) }, C.gradeStrike(p.strike, want));
+      p.graded.posOk = p.graded.ok;
+      p.graded.ok = p.graded.ok && p.graded.strike.ok;
+    }
     gradedAt = Date.now();
     store.record(p.q, p.graded, p.mode === 'retry');   // 채점 상태와 기록을 한 번에 저장
     drawPractice();
   }
   function drawPractice() {
-    const p = P(), g = p.graded, s = D.stats, retry = p.mode === 'retry';
-    $('levels').hidden = retry; $('exit-retry').hidden = !retry;
+    const p = P(), g = p.graded, s = D.stats, retry = p.mode === 'retry', two = p.step === 2 && !g;
+    $('levels').hidden = $('slope').hidden = retry; $('slope').setAttribute('aria-pressed', !!D.slope); $('exit-retry').hidden = !retry;
     $('levels').innerHTML = Object.entries(C.LEVELS).map(([id, l]) =>
       `<button type="button" data-level="${id}" aria-pressed="${id === D.level}">${l.name}</button>`).join('');
     $('mini').textContent = retry ? `남은 오답 ${p.queue.length + (g ? 0 : 1)}개`
-      : s.total ? `${s.total}문제 · ${Math.round(s.correct / s.total * 100)}%\n연속 ${s.streak}` : '첫 문제';
-    $('question').innerHTML = `<span>${p.q.distance.toFixed(1)}m</span><span>${C.sideText(p.q.side)} ${C.amountText(p.q)}</span>`;
-    $('readout').textContent = p.moved ? C.positionText(p.pos) : '공을 옮겨 보세요';
-    $('pad').hidden = !!g; $('result').hidden = !g;
+      : s.total ? `${s.total}문제\n${Math.round(s.correct / s.total * 100)}% · 연속 ${s.streak}` : '첫 문제';
+    $('question').innerHTML = `<span>${p.q.distance.toFixed(1)}m</span><span>${C.sideText(p.q.side)} ${C.amountText(p.q)}</span>${p.q.h ? `<span class="slope">${C.heightText(p.q.h)}</span>` : ''}`;
+    $('readout').textContent = two ? (p.struck ? `칠 거리 ${p.strike.toFixed(1)}m` : `칠 거리를 정하세요 (지금 ${p.strike.toFixed(1)}m)`) : p.moved ? C.positionText(p.pos) : '공을 옮겨 보세요';
+    $('pad').hidden = !!g || two; $('strike-pad').hidden = !two; $('result').hidden = !g;
     if (g) {
       $('result').className = 'result' + (g.ok ? '' : ' bad');
-      $('result').innerHTML = `<h2>${g.ok ? '정답' : '오답'}<span>오차 ${g.error.toFixed(2)}칸</span></h2>
+      const k = g.strike;
+      $('result').innerHTML = k ? `<h2>${g.ok ? '정답' : g.posOk ? '거리 오답' : k.ok ? '위치 오답' : '오답'}<span>오차 ${g.error.toFixed(2)}칸 · ${k.error.toFixed(1)}m</span></h2>
+        <p><span><i class="dot"></i>${C.positionText(p.pos)}</span><span><i class="dot y"></i>${C.positionText(g.correct)}</span><span>${C.trim(p.q.cups)}컵 ÷ ${C.trim(p.q.distance)}m</span></p>
+        <p><span><i class="dot"></i>${p.strike.toFixed(1)}m</span><span><i class="dot y"></i>${C.strikeText(k.correct)}</span><span>${k.formula}</span></p>` : `<h2>${g.ok ? '정답' : '오답'}<span>오차 ${g.error.toFixed(2)}칸</span></h2>
         <p><span><i class="dot"></i>선택 ${C.positionText(p.pos)}</span><span><i class="dot y"></i>정답 ${C.positionText(g.correct)}</span></p>
         <p>${C.formulaText(p.q)}</p>`;
     }
-    $('action').textContent = !g ? '정답 확인' : retry && !p.queue.length ? '오답 풀이 마치기' : '다음 문제';
-    $('action').disabled = !g && !p.moved;
+    $('action').textContent = !g ? (p.q.h && !two ? '다음: 칠 거리' : '정답 확인') : retry && !p.queue.length ? '오답 풀이 마치기' : '다음 문제';
+    $('action').disabled = !g && !ready(p);
     pMat.set({ half: half(), ball: p.pos, answer: g ? g.correct : null });
   }
 
@@ -92,6 +116,8 @@
   });
   onTap($('center'), () => moveTo(0));
   $('exit-retry').onclick = newQuestion;
+  $('back').onclick = () => { P().step = 1; drawPractice(); };
+  $('slope').onclick = () => { D.slope = !D.slope; newQuestion(); };
   $('levels').onclick = e => {
     const id = e.target.dataset.level;
     if (id && id !== D.level) { D.level = id; newQuestion(); }
@@ -100,12 +126,13 @@
   /* 방향 버튼: 한 번 누르면 한 칸씩, 길게 누르면 연속 이동 */
   let hold = 0;
   const stopHold = () => { clearTimeout(hold); hold = 0; };
-  document.querySelectorAll('[data-move]').forEach(b => {
-    const step = +b.dataset.move, go = () => moveTo(P().pos + step);
+  document.querySelectorAll('[data-move],[data-strike]').forEach(b => {
+    const step = +(b.dataset.move || b.dataset.strike), fast = Math.abs(step) !== 0.05;
+    const go = () => (b.dataset.move ? moveTo(P().pos + step) : strikeTo(P().strike + step));
     b.addEventListener('pointerdown', e => {
       if (e.button) return;
       stopHold(); go();
-      const repeat = () => { go(); hold = setTimeout(repeat, Math.abs(step) > 0.1 ? 160 : 70); };
+      const repeat = () => { go(); hold = setTimeout(repeat, fast ? 160 : 70); };
       hold = setTimeout(repeat, 380);
     });
     b.addEventListener('click', e => { if (e.detail === 0) go(); });   // 키보드·화면낭독기
@@ -116,7 +143,9 @@
   addEventListener('keydown', e => {
     if (D.tab !== 'practice' || $('confirm').open || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
     e.preventDefault();
-    moveTo(P().pos + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 0.25 : 0.05));
+    const dir = e.key === 'ArrowLeft' ? -1 : 1;
+    if (P().step === 2) strikeTo(P().strike + dir * (e.shiftKey ? 2 : 0.5));
+    else moveTo(P().pos + dir * (e.shiftKey ? 0.25 : 0.05));
   });
 
   /* 매트: 빈 곳을 누르면 공이 그 위치로, 공을 잡으면 잡은 지점 그대로 끌린다 */
@@ -142,22 +171,35 @@
   };
   function drawCalc() {
     const d = parse($('distance'), C.LIMITS.distance), c = parse($('cups'), C.LIMITS.cups), side = D.calc.side;
+    const h = parse($('height'), C.LIMITS.height), M = machine();
+    document.querySelectorAll('[data-up]').forEach(b => b.setAttribute('aria-pressed', !!h && !!+b.dataset.up === D.calc.up));
+    $('strike-box').hidden = true; $('calc-slope').textContent = '\u00a0';
     document.querySelectorAll('[data-side]').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === side));
     document.querySelectorAll('[data-club]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.club === c));
-    if (d === null || c === null) {
-      const [lo, hi] = d === null ? C.LIMITS.distance : C.LIMITS.cups;
-      $('calc-main').textContent = d === null ? '거리 입력' : '컵 수 입력';
-      $('calc-where').textContent = `${lo}~${hi}${d === null ? 'm' : '컵'} 사이로 입력하세요`;
+    if (d === null || c === null || h === null) {
+      const [name, [lo, hi], unit] = d === null ? ['거리', C.LIMITS.distance, 'm'] : c === null ? ['컵 수', C.LIMITS.cups, '컵'] : ['높이', C.LIMITS.height, 'm'];
+      $('calc-main').textContent = name + ' 입력';
+      $('calc-where').textContent = `${lo}~${hi}${unit} 사이로 입력하세요`;
       $('calc-formula').textContent = '\u00a0';
       cMat.set({ half: 3, ball: null });
       return;
     }
-    Object.assign(D.calc, { distance: d, cups: c }); store.save();
+    Object.assign(D.calc, { distance: d, cups: c, height: h }); store.save();
     const pos = C.answer(d, side, c), n = C.halfCellsFor(pos);
     $('calc-main').textContent = C.positionText(pos);
     $('calc-where').textContent = C.describe(pos);
     $('calc-formula').textContent = C.formulaText({ distance: d, cups: c }) + (n > 3 ? ` · 좌우 ${n}칸 표시` : '');
     cMat.set({ half: n, ball: pos });
+    if (h) {
+      const signed = D.calc.up ? h : -h, s = C.strike(d, signed, M);
+      $('strike-box').hidden = false;
+      $('calc-strike').textContent = C.strikeText(s);
+      $('calc-strike').className = s <= 0 ? 'word' : '';
+      const span = [d - h * M.downFar, d - h * M.down].map(C.strikeText);
+      $('calc-slope').textContent = C.nearSwitch(d, signed, M)
+        ? (d - h * M.downFar > 0 ? `10m 부근은 ${span[0]}~${span[1]} 사이로 치세요` : '10m 부근은 기준이 바뀝니다. 약하게 치세요')
+        : C.strikeFormula(d, signed, M) + (signed < 0 ? ' · 내리막은 라이를 더 보세요' : ' · ' + M.name);
+    }
   }
   const bump = (el, by, limits, fallback) => {
     const now = parse(el, limits), v = (now === null ? fallback : now) + by;
@@ -165,32 +207,76 @@
     drawCalc();
   };
   $('clubs').innerHTML = C.CLUBS.map(c => `<button type="button" data-club="${c.cups}">${c.name}</button>`).join('');
-  $('distance').value = D.calc.distance; $('cups').value = D.calc.cups;
+  $('height').value = D.calc.height; $('distance').value = D.calc.distance; $('cups').value = D.calc.cups;
   $('view-calc').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    const { dist, cups, side, club } = b.dataset;
+    const { dist, cups, side, club, height, up } = b.dataset;
     if (dist) bump($('distance'), +dist, C.LIMITS.distance, D.calc.distance);
     else if (cups) bump($('cups'), +cups, C.LIMITS.cups, D.calc.cups);
-    else if (club) { $('cups').value = club; drawCalc(); }
+    else if (height) bump($('height'), +height, C.LIMITS.height, D.calc.height);
+    else if (up) {
+      const same = D.calc.up === !!+up, zero = !parse($('height'), C.LIMITS.height);
+      D.calc.up = !!+up;
+      if (zero) $('height').value = '0.1'; else if (same) $('height').value = '0';   // 켜진 버튼을 다시 누르면 평지
+      drawCalc();
+    } else if (club) { $('cups').value = club; drawCalc(); }
     else if (side) { D.calc.side = side; drawCalc(); }
   });
-  for (const id of ['distance', 'cups']) {
+  for (const id of ['distance', 'cups', 'height']) {
     $(id).addEventListener('input', drawCalc);
     $(id).addEventListener('focus', e => e.target.select());
     $(id).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
+  }
+
+  /* 기계 선택: 실전 계산과 암기표의 선택칸이 같은 값을 쓴다 */
+  const selects = document.querySelectorAll('.machine');
+  function drawMachine() {
+    selects.forEach(s => { s.value = C.MACHINES[D.machine.id] ? D.machine.id : 'nx'; });
+    document.querySelectorAll('.factor').forEach(f => { f.hidden = D.machine.id !== 'custom'; });
+  }
+  selects.forEach(s => {
+    s.innerHTML = Object.entries(C.MACHINES).map(([id, m]) => `<option value="${id}">${m.name}</option>`).join('');
+    s.onchange = () => { D.machine.id = s.value; machineChanged(); };
+  });
+  function machineChanged() {
+    const p = P();
+    if (p.q.h && !p.graded && p.mode === 'random') newQuestion();   // 이전 기계 기준으로 고른 문제는 버린다
+    store.save(); drawMachine(); VIEWS[D.tab]();
+  }
+  for (const [id, key] of [['f-up', 'up'], ['f-down', 'down']]) {
+    const el = $(id);
+    el.value = D.machine[key];
+    el.addEventListener('focus', () => el.select());
+    el.addEventListener('input', () => {
+      const v = parse(el, C.LIMITS.factor);
+      el.setAttribute('aria-invalid', v === null);
+      if (v !== null) { D.machine[key] = v; machineChanged(); }
+    });
+    el.addEventListener('blur', () => { el.value = D.machine[key]; el.removeAttribute('aria-invalid'); });
   }
 
   /* ---------- 암기표 ---------- */
   const tMat = PuttMat.create($('chart-mat'), '선택한 거리에서 위치별 컵 수를 표시한 매트');
   const DISTANCES = [4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 25, 30];
   const PARTS = [0.25, 0.5, 0.75, 1, 2];
+  const HEIGHTS = [-0.3, -0.2, -0.1, 0.1, 0.2, 0.3];
   function drawChart() {
+    const byStrike = D.chartKind === 'strike', M = machine();
+    document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.kind === 'strike') === byStrike));
+    $('chart-cups').hidden = byStrike; $('chart-strike').hidden = !byStrike;
+    if (byStrike) {
+      $('strikes').innerHTML = DISTANCES.map(d => `<tr><td>${d}m</td>${HEIGHTS.map(h => {
+        const s = C.strike(d, h, M); return s <= 0 ? '<td class="soft">살짝</td>' : `<td>${C.trim(C.round1(s))}</td>`; }).join('')}</tr>`).join('');
+      $('strike-note').textContent = `칠 거리(m)입니다. 오르막 ${M.up}배, 내리막 ${M.down}배` + (M.downFar ? `(${M.farFrom}m 이상 ${M.downFar}배)` : '') + ' 기준입니다.';
+      return;
+    }
     if (!DISTANCES.includes(D.chart)) D.chart = 4;
     $('chart').innerHTML = DISTANCES.map(d => `<tr class="${d === D.chart ? 'on' : ''}"><td><button type="button" data-row="${d}" aria-pressed="${d === D.chart}">${d}m</button></td>${
       PARTS.map(p => { const c = C.cupsAt(d, p); return `<td>${C.trim(c)}<small>${C.clubName(c)}</small></td>`; }).join('')}</tr>`).join('');
     $('chart-title').textContent = `${D.chart}m 위치별 컵 수`;
     tMat.set({ half: 3, marks: PARTS.map(p => ({ pos: p, text: C.trim(C.cupsAt(D.chart, p)) })) });
   }
+  $('chart-kind').onclick = e => { const k = e.target.dataset.kind; if (k) { D.chartKind = k; store.save(); drawChart(); } };
   $('chart').onclick = e => {
     const tr = e.target.closest('tr'); if (!tr) return;
     D.chart = +tr.querySelector('button').dataset.row; store.save(); drawChart();
@@ -206,7 +292,7 @@
     $('retry').disabled = !D.wrongs.length;
     $('retry').textContent = D.wrongs.length ? `오답 ${D.wrongs.length}개 다시 풀기` : '다시 풀 오답이 없습니다';
     // 정답은 보여 주지 않는다. 다시 풀기 전에 답이 노출되기 때문이다.
-    $('wrongs').innerHTML = D.wrongs.map(w => `<li><span>${w.distance.toFixed(1)}m</span><span>${C.sideText(w.side)} ${C.amountText(w)}</span></li>`).join('');
+    $('wrongs').innerHTML = D.wrongs.map(w => `<li><span>${w.distance.toFixed(1)}m</span><span>${w.h ? C.heightText(w.h) + ' · ' : ''}${C.sideText(w.side)} ${C.amountText(w)}</span></li>`).join('');
     $('storage-warn').hidden = store.save();
   }
   $('retry').onclick = startRetry;
@@ -234,6 +320,7 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { stopHold(); store.save(); } });
 
   if (!P() || !P().q) newQuestion();
+  drawMachine();
   show(D.tab);
 
   /* ---------- 설치와 오프라인 (독립 주소로 열었을 때만) ---------- */

@@ -5,14 +5,18 @@
   const MAX_WRONGS = 100;
   const emptyStats = () => ({ total: 0, correct: 0, wrong: 0, errorSum: 0, streak: 0, best: 0 });
   const defaults = () => ({ stats: emptyStats(), wrongs: [], level: 'normal', tab: 'practice', practice: null,
-    calc: { distance: 4.4, side: 'left', cups: 2 }, chart: 4 });
+    calc: { distance: 4.4, side: 'left', cups: 2, height: 0, up: true }, chart: 4, chartKind: 'cups',
+    slope: false, machine: { id: 'nx', up: 15, down: 10 } });
 
   function create(storage, calc) {
     let data = defaults(), persistent = true;
     try {
       const saved = JSON.parse(storage.getItem(KEY) || 'null');
       if (saved && typeof saved === 'object') {
+        const base = defaults();
         data = Object.assign(data, saved);
+        data.calc = Object.assign(base.calc, saved.calc);          // 이전 버전 기록에 새 항목을 채운다
+        data.machine = Object.assign(base.machine, saved.machine);
         data.stats = Object.assign(emptyStats(), saved.stats);
         if (!Array.isArray(data.wrongs)) data.wrongs = [];
       }
@@ -34,7 +38,7 @@
         else { s.wrong++; s.streak = 0; }
       }
       if (result.ok) { if (isRetry) data.wrongs = without(q); }
-      else data.wrongs = [{ distance: q.distance, side: q.side, cups: q.cups, unit: q.unit }].concat(without(q)).slice(0, MAX_WRONGS);
+      else data.wrongs = [{ distance: q.distance, side: q.side, cups: q.cups, unit: q.unit, h: q.h }].concat(without(q)).slice(0, MAX_WRONGS);
       save();
     }
     function reset() { data.stats = emptyStats(); data.wrongs = []; save(); }

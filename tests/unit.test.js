@@ -63,3 +63,34 @@ test('손상된 기록·저장 불가에서도 시작', () => {
   assert.equal(S.create({ getItem: () => '{bad', setItem() {} }, C).data.stats.total, 0);
   const s = S.create({ getItem() { throw 1; }, setItem() { throw 1; } }, C); assert.equal(s.save(), false);
 });
+
+const NX = C.machineOf({ id: 'nx' });
+test('칠 거리: 기계별 배수', () => {
+  const r = (d, h, id, x) => C.round1(C.strike(d, h, C.machineOf({ id, ...x })));
+  assert.equal(r(5, 0.2, 'nx'), 8); assert.equal(r(5, -0.3, 'nx'), 2);
+  assert.equal(r(9.9, -0.3, 'nx'), 6.9); assert.equal(r(10, -0.3, 'nx'), 5.5); assert.equal(r(14.49, -0.63, 'nx'), 5);
+  assert.equal(r(7, 0.2, 'tv26'), 11); assert.equal(r(6, -0.16, 'tv26'), 4.4); assert.equal(r(5, -0.3, 'tv31'), 0.5);
+  assert.equal(r(5, 0.2, 'custom', { up: 12, down: 8 }), 7.4); assert.equal(r(5, -0.2, 'custom', { up: 12, down: 8 }), 3.4);
+  assert.equal(C.machineOf(undefined).name, '골프존 NX');
+  assert.equal(C.strikeText(-1), '살짝 대기만'); assert.equal(C.strikeFormula(10, -0.3, NX), '10 − 0.3×15');
+  assert.ok(C.nearSwitch(9, -0.1, NX) && C.nearSwitch(11, -0.1, NX) && !C.nearSwitch(8.9, -0.1, NX) && !C.nearSwitch(10, 0.1, NX));
+});
+test('높낮이는 공 위치 공식에 영향을 주지 않는다', () => assert.equal(C.answer.length, 3));
+test('높낮이 문제 생성: 모든 난이도·기계·배수 한계', () => {
+  const machines = ['nx', 'tv26', 'tv31'].map(id => C.machineOf({ id })).concat([[5, 5], [40, 40], [5, 40]].map(([up, down]) => C.machineOf({ id: 'custom', up, down })));
+  for (const id of Object.keys(C.LEVELS)) for (const M of machines) {
+    let up = 0, prev = null;
+    for (let i = 0; i < 2000; i++) {
+      const q = C.makeQuestion(id, prev, null, M), s = C.strike(q.distance, q.h, M);
+      assert.ok(s >= 1 && s <= 60 && !C.nearSwitch(q.distance, q.h, M)); assert.ok(!C.gradeStrike(q.distance, s).ok);
+      assert.ok(C.gradeStrike(Math.round(s * 10) / 10, s).ok); assert.ok(!C.sameQuestion(q, prev)); if (q.h > 0) up++; prev = q;
+    }
+    assert.ok(up > 300 && up < 1900, `${id} ${M.up}/${M.down} 오르막 ${up}`);
+  }
+});
+test('이전 버전 기록에 새 설정이 채워진다', () => {
+  const old = JSON.stringify({ stats: { total: 7, correct: 5, wrong: 2, errorSum: 1, streak: 1, best: 3 }, wrongs: [{ distance: 5, side: 'left', cups: 3, unit: 'cup' }], calc: { distance: 8, side: 'right', cups: 4 }, tab: 'calc' });
+  const d = S.create({ getItem: () => old, setItem() {} }, C).data;
+  assert.equal(d.stats.total, 7); assert.equal(d.wrongs.length, 1); assert.deepEqual(d.calc, { distance: 8, side: 'right', cups: 4, height: 0, up: true });
+  assert.equal(d.machine.id, 'nx'); assert.equal(d.slope, false);
+});
