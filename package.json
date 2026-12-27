@@ -1,0 +1,2 @@
+{ "name": "screen-putting", "version": "1.0.0", "private": true,
+  "scripts": { "release": "node tools/release.mjs", "test": "node tools/release.mjs --check && node --test tests/unit.test.js", "e2e": "node tests/e2e.mjs" } }

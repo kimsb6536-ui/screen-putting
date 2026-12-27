@@ -1,0 +1,124 @@
+:root{color-scheme:light dark;
+  --bg:light-dark(#f1f6ec,#0b1710);--card:light-dark(#fff,#14261b);--ink:light-dark(#10291b,#e9f4e6);
+  --dim:light-dark(#4b6354,#a2b9a7);--line:light-dark(#c9d9c6,#2b4534);
+  --main:light-dark(#11633a,#7ed08b);--on-main:light-dark(#fff,#08180e);
+  --bad:light-dark(#b3261e,#ff9d92);--s1:light-dark(#8fce6f,#4f9450);--s2:light-dark(#3d9a4d,#256537)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+  display:flex;flex-direction:column;height:100dvh;overflow:hidden;font-variant-numeric:tabular-nums;word-break:keep-all;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+h1,h2,p,dl,dd,ul{margin:0;padding:0}
+button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:44px;padding:0 6px;
+  touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer}
+button:active{filter:brightness(.9)}
+button:disabled{opacity:.45}
+:focus-visible{outline:3px solid #f2b400;outline-offset:2px}
+.primary{background:var(--main);color:var(--on-main);border:0;font-weight:700;font-size:18px;min-height:52px;width:100%}
+.dim{color:var(--dim);font-size:14px}
+main{flex:1;min-height:0;width:100%;max-width:520px;margin:auto}
+.view{height:100%;display:flex;flex-direction:column;gap:8px;padding:8px 12px}
+.scrolls{display:block;overflow-y:auto;overscroll-behavior:contain}
+
+/* 매트 */
+.mat-box{flex:1 1 0;min-height:110px;margin:0 -12px;overflow:hidden;position:relative}
+.mat{display:block;position:absolute;inset:0;width:100%;height:100%}
+.live .mat{touch-action:none;cursor:grab}
+/* 드래그 중 다시 그려도 터치 대상이 사라지지 않게 svg 자체만 터치를 받는다 */
+.mat *{pointer-events:none}
+.s1{fill:var(--s1)}.s2{fill:var(--s2)}
+.center{stroke:#fff;stroke-width:3}
+.no{fill:#fff;font-size:13px;font-weight:700;text-anchor:middle;paint-order:stroke;stroke:#174a28;stroke-width:3px}
+.aim{stroke:#fff;stroke-width:3;stroke-dasharray:3 8;stroke-linecap:round}
+.aim.ans{stroke:#ffd91a}
+.goal{fill:#fff}.goal-dot{fill:#d22f27}
+.ball{fill:#fff;stroke:#10291b;stroke-width:1.5}
+.answer{fill:#ffd91a;stroke:#5b4a00;stroke-width:1.5}
+.mark{fill:#fff;stroke:#10291b}
+.mk{fill:#fff;font-size:15px;font-weight:700;paint-order:stroke;stroke:#174a28;stroke-width:3.5px}
+
+/* 연습 */
+.top{display:flex;align-items:center;gap:8px;min-height:44px}
+.seg{display:flex}
+.seg button{border-radius:0;padding:0 11px;margin-left:-1px;font-size:15px}
+.seg button:first-child{border-radius:12px 0 0 12px}.seg button:last-child{border-radius:0 12px 12px 0}
+[aria-pressed=true]{background:var(--main);color:var(--on-main);border-color:var(--main);font-weight:700}
+.small{padding:0 12px;font-size:15px}
+.mini{margin-left:auto;text-align:right;font-size:14px;color:var(--dim);line-height:1.25;white-space:pre-line}
+.question{display:flex;align-items:baseline;justify-content:center;gap:16px;font-size:32px;line-height:1.15;white-space:nowrap}
+.readout{text-align:center;font-weight:700;font-size:20px;line-height:1.2}
+.deck{height:112px}
+.pad{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.big{min-height:60px;display:flex;align-items:center;justify-content:center;gap:10px}
+.big b{font-size:26px}.big small{font-size:15px;color:var(--dim)}
+.fast{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.result{height:100%;background:var(--card);border:2px solid var(--main);border-radius:12px;padding:8px 12px;display:flex;flex-direction:column;justify-content:space-between}
+.result.bad{border-color:var(--bad)}
+.result h2{font-size:20px;line-height:1.2;color:var(--main);display:flex;justify-content:space-between}
+.result.bad h2{color:var(--bad)}
+.result h2 span{font-size:16px;color:var(--ink)}
+.result p{font-size:15px;display:flex;flex-wrap:wrap;gap:2px 14px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid #10291b;margin-right:5px;vertical-align:-1px;background:#fff}
+.dot.y{background:#ffd91a}
+
+/* 실전 계산 */
+.answer-box{text-align:center}
+.answer-box h1{font-size:36px;line-height:1.15}
+.answer-box p:nth-child(2){font-weight:600}
+.inputs{display:grid;gap:8px}
+.field{display:flex;gap:6px;align-items:center}
+.field label{width:32px;font-weight:700}
+.field button{flex:1}
+.num{flex:1.7;display:flex;align-items:center;background:var(--card);border:2px solid var(--main);border-radius:12px;height:46px;padding-right:8px}
+.num:focus-within{outline:3px solid #f2b400}
+.num i{font-style:normal;color:var(--dim)}
+input{font:700 22px system-ui,sans-serif;width:100%;border:0;background:none;color:inherit;text-align:center;padding:0;height:100%;outline:0}
+.sides button{font-size:18px}
+.clubs{display:grid;grid-template-columns:5fr 5fr 7fr 5fr 5fr 5fr}
+.clubs button{padding:0 2px;font-size:14px;line-height:1.15}
+
+/* 암기표 */
+.stick{position:sticky;top:-8px;margin:-8px -12px 0;padding:8px 12px 0;background:var(--bg);z-index:1}
+.stick h1{font-size:20px;text-align:center;padding-bottom:6px}
+.stick .mat-box{height:clamp(170px,32dvh,250px)}
+table{width:100%;border-collapse:collapse;text-align:center;margin-top:4px}
+th{font-size:14px;padding:8px 0;color:var(--dim)}
+td{padding:0;border-top:1px solid var(--line);height:46px;font-size:17px;line-height:1.1}
+td small{display:block;font-size:11px;color:var(--dim)}
+td button{width:100%;font-weight:700}
+tr.on td{background:light-dark(#dcedd3,#1d3a27)}
+.note{padding:10px 0}
+
+/* 학습 기록 */
+.scrolls>h1{font-size:22px;padding:4px 0 10px}
+dl{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 8px;padding:4px 0 18px}
+dt{font-size:14px;color:var(--dim)}
+dd{font-size:24px;font-weight:700;line-height:1.2}
+#wrongs{list-style:none;border-bottom:1px solid var(--line);margin-bottom:16px}
+#wrongs li{display:flex;justify-content:space-between;padding:10px 2px;border-top:1px solid var(--line)}
+#wrongs span:last-child{color:var(--dim)}
+#install{padding:4px 0 8px}#install h2,dialog h2{font-size:18px}
+#install button{width:100%;margin-top:8px}
+.danger{color:var(--bad);border-color:var(--bad);width:100%;margin-bottom:12px}
+.warn{color:var(--bad);font-weight:600;padding-bottom:10px}
+dialog{border:0;border-radius:16px;background:var(--card);color:var(--ink);padding:20px;width:min(320px,88vw)}
+dialog::backdrop{background:#000a}
+dialog p{padding:8px 0 16px}
+dialog div{display:flex;gap:8px}dialog button{flex:1;margin:0}
+
+nav{display:flex;border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;border-radius:0;background:none;min-height:56px;font-size:13px;color:var(--dim);display:grid;justify-items:center;align-content:center;gap:2px}
+nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+nav button[aria-current=page]{color:var(--main);font-weight:700}
+
+/* 작은 화면(주소창이 보이는 아이폰 SE 등) */
+@media(max-height:600px){
+  .view{gap:5px;padding-block:5px}
+  .question{font-size:26px}.answer-box h1{font-size:28px}
+  .big{min-height:52px}.deck{height:104px}.primary{min-height:46px}.result{padding:5px 12px}
+  nav button{min-height:50px}.field button{min-height:40px}.num{height:42px}.inputs{gap:5px}
+}
+@media(max-width:350px){.seg button{padding:0 8px}}
