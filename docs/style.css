@@ -76,21 +76,31 @@ main{flex:1;min-height:0;width:100%;max-width:520px;margin:auto}
 #calc-where{font-weight:600}
 .inputs{display:grid;gap:8px}
 .field{display:flex;gap:6px;align-items:center}
-.field label{width:32px;font-weight:700}
 .field button{flex:1}
 .num{flex:1.7;display:flex;align-items:center;background:var(--card);border:2px solid var(--main);border-radius:12px;height:46px;padding-right:8px}
 .num:focus-within{outline:3px solid #f2b400}
 .num i{font-style:normal;color:var(--dim)}
 input{font:700 22px system-ui,sans-serif;width:100%;border:0;background:none;color:inherit;text-align:center;padding:0;height:100%;outline:0}
-.sides button{font-size:18px}
-.field .ud{flex:1.4}
 .factor .num{flex:1;padding:0 10px}.factor i{font-size:13px;white-space:nowrap}.factor input{font-size:18px}
 select{font:600 16px system-ui,sans-serif;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;height:44px;width:100%;padding:0 8px;flex:1.1}
 [aria-invalid=true]{color:var(--bad)}
 #strikes td{font-size:16px}#strikes td:first-child{font-weight:700}
 #strikes .soft{font-size:13px;color:var(--dim)}#strikes td:nth-child(5){background:light-dark(#dcedd3,#1d3a27)}#strikes td small{font-size:12px}
-.clubs{display:grid;grid-template-columns:5fr 5fr 7fr 5fr 5fr 5fr}
-.clubs button{padding:0 2px;font-size:14px;line-height:1.15}
+/* 숫자판: 세 판의 높이가 같아 항목을 옮겨도 화면이 흔들리지 않는다 */
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tabs button{min-height:54px;line-height:1.2}
+.tabs small{display:block;font-size:13px;color:var(--dim);font-weight:400}.tabs b{font-size:20px;white-space:nowrap}
+.tabs [aria-pressed=true] small{color:inherit}
+.keys,.setup{--row:46px;height:calc(var(--row)*4 + 18px)}
+.keys{display:grid;grid-template-columns:1fr 1fr 1fr 1.25fr;grid-auto-rows:var(--row);gap:6px}
+.keys button{min-height:0;font-size:22px;font-weight:600}
+.keys .side{font-size:17px}
+.six{grid-template-columns:repeat(6,1fr)}.six button{font-size:16px;padding:0 2px}
+#clubs{display:contents}#clubs button{font-size:14px;line-height:1.15;padding:0}
+.half{grid-column:span 3}.third{grid-column:span 2}.six .half{font-size:18px}
+.go,.keys .go{background:var(--main);color:var(--on-main);border-color:var(--main);font-size:18px;font-weight:700}
+.setup{display:grid;gap:8px;align-content:start}
+.machine-open{min-height:40px;font-size:15px;color:var(--dim)}
 
 /* 암기표 */
 .stick{position:sticky;top:-8px;margin:-8px -12px 0;padding:8px 12px 0;background:var(--bg);z-index:1}
@@ -132,7 +142,7 @@ nav button[aria-current=page]{color:var(--main);font-weight:700}
   .question{font-size:26px}.question .slope{font-size:17px}.answer-box h1{font-size:23px}.answer-box h1.word{font-size:18px}.answer-box p{font-size:13px}
   .mat-box{min-height:60px}select{height:40px}
   .big{min-height:52px}.deck{height:104px}.primary{min-height:46px}.result{padding:5px 12px}
-  nav button{min-height:50px}.field button{min-height:40px}.num{height:42px}.inputs{gap:5px}
+  nav button{min-height:50px}.keys,.setup{--row:40px}.tabs button{min-height:46px}.tabs b{font-size:18px}.num{height:42px}.inputs{gap:5px}
 }
-@media(max-width:350px){.seg button{padding:0 8px}}
+@media(max-width:350px){#clubs button{font-size:13px;letter-spacing:-.5px}.seg button{padding:0 8px}}
 input:focus-visible{outline:0}

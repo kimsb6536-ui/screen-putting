@@ -170,13 +170,35 @@
     const n = /^(\d+\.?\d*|\.\d+)$/.test(t) ? +t : NaN;
     return n >= lo && n <= hi ? n : null;
   };
+  /* 입력 중인 글자를 그대로 들고 있는다("6." 같은 중간 상태 포함). 휴대폰 키보드는 띄우지 않는다. */
+  const T = { distance: { value: String(D.calc.distance) }, height: { value: String(D.calc.height) }, cups: { value: String(D.calc.cups) } };
+  let field = 'distance', fresh = true;      // fresh: 다음에 누르는 숫자가 기존 값을 새로 쓴다
+
+  function drawInputs(h, c) {
+    const flat = h === 0, up = D.calc.up, isCups = field === 'cups', isMachine = field === 'machine', M = machine();
+    const press = (sel, test) => document.querySelectorAll(sel).forEach(b => b.setAttribute('aria-pressed', test(b.dataset)));
+    $('distance').textContent = (T.distance.value || '–') + 'm';
+    $('height-label').textContent = flat ? '높이' : up ? '오르막' : '내리막';
+    $('height').textContent = flat && !(field === 'height' && !fresh) ? '평지' : (up ? '▲ ' : '▼ ') + (T.height.value || '–') + 'm';
+    $('side-label').textContent = C.sideText(D.calc.side) + ' 라이';
+    $('cups').textContent = T.cups.value + '컵';
+    press('.tabs [data-field]', x => x.field === field);
+    press('[data-up]', x => !flat && !!+x.up === up);
+    press('[data-flat]', () => flat);
+    press('[data-side]', x => x.side === D.calc.side);
+    press('[data-club]', x => +x.club === c);
+    press('[data-cup]', x => +x.cup === c);
+    $('panel-number').hidden = isCups || isMachine; $('panel-cups').hidden = !isCups; $('panel-machine').hidden = !isMachine;
+    document.querySelectorAll('.dist').forEach(b => { b.hidden = field !== 'distance'; });
+    document.querySelectorAll('.hgt').forEach(b => { b.hidden = field !== 'height'; });
+    $('machine-open').textContent = M.name + (M.fixedGreen ? '' : ' · ' + C.GREENS.find(g => g[0] === M.green)[1]) + ' ▾';
+    $('machine-open').setAttribute('aria-expanded', isMachine);
+  }
   function drawCalc() {
-    const d = parse($('distance'), C.LIMITS.distance), c = parse($('cups'), C.LIMITS.cups), side = D.calc.side;
-    const h = parse($('height'), C.LIMITS.height), M = machine();
-    document.querySelectorAll('[data-up]').forEach(b => b.setAttribute('aria-pressed', !!h && !!+b.dataset.up === D.calc.up));
+    const d = parse(T.distance, C.LIMITS.distance), c = parse(T.cups, C.LIMITS.cups), side = D.calc.side;
+    const h = parse(T.height, C.LIMITS.height), M = machine();
+    drawInputs(h, c);
     $('strike-box').hidden = $('speed-box').hidden = true; $('calc-slope').textContent = '\u00a0';
-    document.querySelectorAll('[data-side]').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === side));
-    document.querySelectorAll('[data-club]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.club === c));
     if (d === null || c === null || h === null) {
       const [name, [lo, hi], unit] = d === null ? ['거리', C.LIMITS.distance, 'm'] : c === null ? ['컵 수', C.LIMITS.cups, '컵'] : ['높이', C.LIMITS.height, 'm'];
       $('calc-main').textContent = name + ' 입력';
@@ -210,26 +232,51 @@
     drawCalc();
   };
   $('clubs').innerHTML = C.CLUBS.map(c => `<button type="button" data-club="${c.cups}">${c.name}</button>`).join('');
-  $('height').value = D.calc.height; $('distance').value = D.calc.distance; $('cups').value = D.calc.cups;
+
+  /* 비우고 넘어가면: 거리는 마지막 값으로, 높이는 평지로 둔다 */
+  function goTo(name) {
+    if (parse(T.distance, C.LIMITS.distance) === null && field === 'distance') T.distance.value = String(D.calc.distance);
+    if (parse(T.height, C.LIMITS.height) === null && field === 'height') T.height.value = '0';
+    field = name; fresh = true; drawCalc();
+  }
+  function typeKey(k) {
+    if (field !== 'distance' && field !== 'height') return;
+    const t = T[field], isHeight = field === 'height';
+    let v = t.value;
+    if (k === '⌫') v = v === '0.' ? '' : v.slice(0, -1);
+    else {
+      if (fresh) v = '';
+      if (k === '.') {
+        if (isHeight && /^0\.[1-9]$/.test(v)) v = v[2] + '.';     // 1.2m처럼 1m가 넘는 높이
+        else if (!v.includes('.')) v = (v || '0') + '.';
+      } else if (isHeight && (v === '' || v === '0') && k !== '0') v = '0.' + k;   // 높이는 1m 미만이 대부분이라 1, 3만 눌러도 0.13
+      else if (/\.\d\d$/.test(v) || (!v.includes('.') && v.length >= 2)) return;
+      else v = (v === '0' ? '' : v) + k;
+    }
+    t.value = v; fresh = false; drawCalc();
+  }
   $('view-calc').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    const { dist, cups, side, club, height, up } = b.dataset;
-    if (dist) bump($('distance'), +dist, C.LIMITS.distance, D.calc.distance);
-    else if (cups) bump($('cups'), +cups, C.LIMITS.cups, D.calc.cups);
-    else if (height) bump($('height'), +height, C.LIMITS.height, D.calc.height);
-    else if (up) {
-      const same = D.calc.up === !!+up, zero = !parse($('height'), C.LIMITS.height);
-      D.calc.up = !!+up;
-      if (zero) $('height').value = '0.1'; else if (same) $('height').value = '0';   // 켜진 버튼을 다시 누르면 평지
+    const x = b.dataset;
+    if (x.key) typeKey(x.key);
+    else if (x.field) goTo(x.field === 'machine' && field === 'machine' ? 'distance' : x.field);
+    else if (x.next) goTo(field === 'distance' ? 'height' : 'cups');
+    else if (x.dist) { fresh = true; bump(T.distance, +x.dist, C.LIMITS.distance, D.calc.distance); }
+    else if (x.clear) { T.distance.value = ''; fresh = false; drawCalc(); }
+    else if (x.up) {
+      D.calc.up = !!+x.up;
+      if (!parse(T.height, C.LIMITS.height)) { T.height.value = ''; fresh = false; }   // 방향을 고르면 숫자를 기다린다
       drawCalc();
-    } else if (club) { $('cups').value = club; drawCalc(); }
-    else if (side) { D.calc.side = side; drawCalc(); }
+    } else if (x.flat) { T.height.value = '0'; goTo('cups'); }
+    else if (x.cups) bump(T.cups, +x.cups, C.LIMITS.cups, D.calc.cups);
+    else if (x.cup || x.club) { T.cups.value = x.cup || x.club; drawCalc(); }
+    else if (x.side) { D.calc.side = x.side; drawCalc(); }
+    else if (x.new) { T.height.value = '0'; T.cups.value = '0'; goTo('distance'); }
   });
-  for (const id of ['distance', 'cups', 'height']) {
-    $(id).addEventListener('input', drawCalc);
-    $(id).addEventListener('focus', e => e.target.select());
-    $(id).addEventListener('keydown', e => { if (e.key === 'Enter') e.target.blur(); });
-  }
+  addEventListener('keydown', e => {          // 컴퓨터 키보드
+    if (D.tab !== 'calc' || e.ctrlKey || e.metaKey || e.altKey || /INPUT|SELECT/.test(e.target.tagName)) return;
+    if (/^[0-9.]$/.test(e.key)) typeKey(e.key); else if (e.key === 'Backspace') typeKey('⌫');
+  });
 
   /* 기계 선택: 실전 계산과 암기표의 선택칸이 같은 값을 쓴다 */
   const selects = document.querySelectorAll('.machine');

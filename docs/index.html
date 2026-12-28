@@ -64,40 +64,35 @@
     </div>
     <div class="mat-box" id="calc-mat"></div>
     <div class="inputs">
-      <div class="field">
-        <label for="distance">거리</label>
-        <button type="button" data-dist="-1">−1</button>
-        <button type="button" data-dist="-0.1">−0.1</button>
-        <span class="num"><input id="distance" inputmode="decimal" autocomplete="off" maxlength="5"><i>m</i></span>
-        <button type="button" data-dist="0.1">+0.1</button>
-        <button type="button" data-dist="1">+1</button>
+      <div class="tabs" role="group" aria-label="입력할 항목">
+        <button type="button" data-field="distance"><small>거리</small><b id="distance"></b></button>
+        <button type="button" data-field="height"><small id="height-label"></small><b id="height"></b></button>
+        <button type="button" data-field="cups"><small id="side-label"></small><b id="cups"></b></button>
       </div>
-      <div class="field" role="group" aria-label="높낮이">
-        <button type="button" class="ud" data-up="1">오르막</button>
-        <button type="button" class="ud" data-up="0">내리막</button>
-        <button type="button" data-height="-0.05" aria-label="높이 0.05m 줄이기">−</button>
-        <span class="num"><input id="height" aria-label="높이" inputmode="decimal" autocomplete="off" maxlength="4"><i>m</i></span>
-        <button type="button" data-height="0.05" aria-label="높이 0.05m 늘리기">+</button>
+      <div class="keys" id="panel-number" role="group" aria-label="숫자판">
+        <button type="button" data-key="1">1</button><button type="button" data-key="2">2</button><button type="button" data-key="3">3</button><button type="button" class="dist side" data-dist="0.1">+0.1</button><button type="button" class="hgt side" data-up="1">오르막</button>
+        <button type="button" data-key="4">4</button><button type="button" data-key="5">5</button><button type="button" data-key="6">6</button><button type="button" class="dist side" data-dist="-0.1">−0.1</button><button type="button" class="hgt side" data-up="0">내리막</button>
+        <button type="button" data-key="7">7</button><button type="button" data-key="8">8</button><button type="button" data-key="9">9</button><button type="button" class="dist side" data-clear="1">지움</button><button type="button" class="hgt side" data-flat="1">평지</button>
+        <button type="button" data-key="." aria-label="소수점">.</button><button type="button" data-key="0">0</button><button type="button" data-key="⌫" aria-label="한 글자 지우기">⌫</button><button type="button" class="go" data-next="1">다음</button>
       </div>
-      <div class="field sides" role="group" aria-label="라이 방향">
-        <button type="button" data-side="left">좌측 라이</button>
-        <button type="button" data-side="right">우측 라이</button>
+      <div class="keys six" id="panel-cups" role="group" aria-label="라이와 컵 수" hidden>
+        <button type="button" class="half" data-side="left">좌측 라이</button><button type="button" class="half" data-side="right">우측 라이</button>
+        <button type="button" data-cup="1">1컵</button><button type="button" data-cup="2">2컵</button><button type="button" data-cup="3">3컵</button><button type="button" data-cup="4">4컵</button><button type="button" data-cup="5">5컵</button><button type="button" data-cup="6">6컵</button>
+        <span id="clubs"></span>
+        <button type="button" class="third" data-cups="-0.5">−½컵</button><button type="button" class="third" data-cups="0.5">+½컵</button><button type="button" class="third go" data-new="1">새 퍼팅</button>
       </div>
-      <div class="field">
-        <label for="cups">컵</label>
-        <button type="button" data-cups="-1">−1</button>
-        <span class="num"><input id="cups" inputmode="decimal" autocomplete="off" maxlength="4"><i>컵</i></span>
-        <button type="button" data-cups="1">+1</button>
+      <div class="setup" id="panel-machine" role="group" aria-label="기계 설정" hidden>
+        <div class="field">
+          <select class="machine" id="machine" aria-label="스크린골프 기계"></select>
+          <select class="green" id="green" aria-label="그린 빠르기"></select>
+        </div>
+        <div class="field factor" hidden>
+          <span class="num"><i>오르막</i><input id="f-up" aria-label="오르막 배수" inputmode="decimal" autocomplete="off" maxlength="4"><i>배</i></span>
+          <span class="num"><i>내리막</i><input id="f-down" aria-label="내리막 배수" inputmode="decimal" autocomplete="off" maxlength="4"><i>배</i></span>
+        </div>
+        <button type="button" class="go" data-field="distance">완료</button>
       </div>
-      <div class="field clubs" id="clubs" role="group" aria-label="클럽 수"></div>
-      <div class="field">
-        <select class="machine" id="machine" aria-label="스크린골프 기계"></select>
-        <select class="green" id="green" aria-label="그린 빠르기"></select>
-      </div>
-      <div class="field factor" hidden>
-        <span class="num"><i>오르막</i><input id="f-up" aria-label="오르막 배수" inputmode="decimal" autocomplete="off" maxlength="4"><i>배</i></span>
-        <span class="num"><i>내리막</i><input id="f-down" aria-label="내리막 배수" inputmode="decimal" autocomplete="off" maxlength="4"><i>배</i></span>
-      </div>
+      <button type="button" class="machine-open" id="machine-open" data-field="machine"></button>
     </div>
   </section>
 

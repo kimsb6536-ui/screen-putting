@@ -30,6 +30,18 @@ const seed = async (p, patch) => { // 특정 문제로 시작
     localStorage.setItem(k, JSON.stringify({ ...JSON.parse(localStorage.getItem(k) || '{}'), ...d })); Storage.prototype.setItem = () => {}; }, [KEY, patch]);
   await p.goto(URL0);
 };
+// 화면의 숫자판으로 입력한다. 빈 값은 모두 지운 상태.
+const enter = async (p, f, v) => {
+  await p.locator(`.tabs [data-field=${f}]`).tap();
+  if (f === 'cups') { const club = p.locator(`[data-club="${v}"]`), cup = p.locator(`[data-cup="${v}"]`);
+    if (await cup.count()) return cup.tap(); if (await club.count()) return club.tap();
+    await p.locator('[data-club="24"]').tap(); for (let i = 24; i < +v; i += 0.5) await p.locator('[data-cups="0.5"]').tap(); return; }
+  if (!v) for (let i = 0; i < 6; i++) await p.locator('[data-key="⌫"]').tap();
+  for (const k of v) await p.locator(`[data-key="${k}"]`).tap();
+};
+const pick = async (p, id, v) => { if (!(await p.locator('#panel-machine').isVisible())) await p.locator('#machine-open').tap(); await p.selectOption(id, v); };
+const dir = async (p, v) => { await p.locator('.tabs [data-field=height]').tap(); await p.locator(`[data-up="${v}"]`).tap(); };
+const lie = async (p, v) => { await p.locator('.tabs [data-field=cups]').tap(); await p.locator(`[data-side=${v}]`).tap(); };
 const prac = (q, more = {}) => ({ tab: 'practice', practice: { mode: 'random', q, pos: 0, moved: false, graded: null, ...more } });
 const attr = (p, s, a) => p.locator(s).getAttribute(a).then(Number);
 const pos = async p => { await p.waitForTimeout(30); return p.evaluate(() => { const m = document.querySelector('.view:not([hidden]) .mat'), b = m.querySelector('.ball'), n = m.querySelectorAll('rect').length; return (b.getAttribute('cx') - m.viewBox.baseVal.width / 2) / (m.viewBox.baseVal.width / n); }); };
@@ -98,17 +110,17 @@ const pos = async p => { await p.waitForTimeout(30); return p.evaluate(() => { c
   await p.locator('#reset').tap(); await p.locator('#do-reset').tap(); ok('초기화', (await data(p)).stats.total === 0);
 
   await p.locator('[data-tab=calc]').tap();
-  const calc = async (dist, side, cups) => { await p.fill('#distance', dist); await p.fill('#cups', cups); await p.locator(`[data-side=${side}]`).tap(); return p.locator('#calc-main').innerText(); };
+  const calc = async (dist, side, cups) => { await enter(p, 'distance', dist); await enter(p, 'cups', cups); await lie(p, side); return p.locator('#calc-main').innerText(); };
   ok('실전 4.4m 좌측 2컵', await calc('4.4', 'left', '2') === '오른쪽 0.45칸' && await p.locator('#calc-where').innerText() === '오른쪽 첫 번째 매트의 가운데보다 조금 안쪽');
   ok('실전 매트 위치 비례', Math.abs(await pos(p) - 0.4545) < 1e-3, await pos(p));
   if (shots) await p.screenshot({ path: shots + '/4-calc.png' });
-  await p.fill('#distance', '7.3'); await p.locator('[data-side=right]').tap(); await p.locator('[data-club="6"]').tap();
-  ok('클럽 버튼 즉시 계산', await p.locator('#calc-main').innerText() === '왼쪽 0.82칸' && await p.inputValue('#cups') === '6');
-  await p.locator('[data-dist="0.1"]').tap(); ok('거리 +0.1', await p.inputValue('#distance') === '7.4');
-  ok('쉼표 소수점', await calc('4,4', 'left', '2') === '오른쪽 0.45칸');
+  await enter(p, 'distance', '7.3'); await lie(p, 'right'); await p.locator('[data-club="6"]').tap();
+  ok('클럽 버튼 즉시 계산', await p.locator('#calc-main').innerText() === '왼쪽 0.82칸' && await p.locator('#cups').innerText() === '6컵');
+  await p.locator('.tabs [data-field=distance]').tap(); await p.locator('[data-dist="0.1"]').tap(); ok('거리 +0.1', await p.locator('#distance').innerText() === '7.4m');
+  ok('숫자판 소수점', await calc('4.4', 'left', '2') === '오른쪽 0.45칸');
   await calc('2', 'left', '24'); ok('표시 범위 자동 확장', await p.locator('#calc-mat rect').count() === 26 && Math.abs(await pos(p) - 12) < 1e-2);
   if (shots) await p.screenshot({ path: shots + '/7-wide.png' });
-  for (const v of ['', '0', 'abc', '.']) { await p.fill('#distance', v); ok(`잘못된 거리 "${v}" 안내`, await p.locator('#calc-main').innerText() === '거리 입력'); }
+  for (const v of ['', '0', '.']) { await enter(p, 'distance', v); ok(`잘못된 거리 "${v}" 안내`, await p.locator('#calc-main').innerText() === '거리 입력'); }
   await p.locator('[data-tab=chart]').tap(); await p.locator('[data-row="12"]').tap();
   ok('암기표 12m', (await p.locator('tr.on').innerText()).replace(/\s+/g, ' ').startsWith('12m 3 반 클럽 6 한 클럽 9 한 클럽 반 12 두 클럽 24 네 클럽'), await p.locator('tr.on').innerText());
   ok('암기표 매트 그림', await p.locator('#chart-mat .mark').count() === 10);
@@ -128,7 +140,7 @@ const pos = async p => { await p.waitForTimeout(30); return p.evaluate(() => { c
   const port = server.address().port; server.closeAllConnections(); await new Promise(r => server.close(r));
   const p2 = await ctx.newPage(); p2.on('pageerror', e => errors.push(e.message)); await p2.goto(URL0 + '?utm=x');
   ok('오프라인 재실행 + 기록 유지', (await data(p2)).stats.total === 100 && await p2.locator('#question').innerText() !== '');
-  await p2.locator('[data-tab=calc]').tap(); await p2.fill('#distance', '18'); await p2.fill('#cups', '4'); await p2.locator('[data-side=left]').tap();
+  await p2.locator('[data-tab=calc]').tap(); await enter(p2, 'distance', '18'); await enter(p2, 'cups', '4'); await lie(p2, 'left');
   ok('오프라인 계산', await p2.locator('#calc-main').innerText() === '오른쪽 0.22칸');
   const css = await p2.evaluate(() => getComputedStyle(document.querySelector('nav')).display); ok('오프라인 스타일', css === 'flex');
   await ctx.close(); await new Promise(r => server.listen(port, r));
@@ -148,25 +160,32 @@ const pos = async p => { await p.waitForTimeout(30); return p.evaluate(() => { c
   const { ctx, page: p } = await open(390, 760), txt = s => p.locator(s).innerText();
   await p.locator('[data-tab=calc]').tap();
   ok('평지는 칠 거리 숨김, 볼스피드 표시', !(await p.locator('#strike-box').isVisible()) && await txt('#calc-speed') === '약 2.6', await txt('#calc-speed'));
-  await p.fill('#distance', '5'); await p.fill('#height', '0.2'); await p.locator('[data-up="1"]').tap();
-  ok('높이 입력 후 켜진 오르막을 누르면 평지', await p.inputValue('#height') === '0');
-  await p.locator('[data-up="1"]').tap(); await p.fill('#height', '0.2');
+  await enter(p, 'distance', '5'); await enter(p, 'height', '0.2'); await p.locator('[data-flat]').tap();
+  ok('평지 버튼은 0으로 두고 컵으로 이동', await txt('#height') === '평지' && await p.locator('#panel-cups').isVisible());
+  await dir(p, 1); ok('방향을 고르면 숫자를 기다림', await txt('#calc-main') === '높이 입력'); await p.locator('[data-key="2"]').tap(); ok('높이는 2만 눌러도 0.2', await txt('#height') === '▲ 0.2m', await txt('#height'));
+  await p.locator('[data-key="."]').tap(); await p.locator('[data-key="5"]').tap(); ok('1m 넘는 높이도 입력', await txt('#height') === '▲ 2.5m', await txt('#height')); await enter(p, 'height', '0.2');
   ok('NX 오르막 5m 0.2 = 8.0m, 공 위치 불변', await txt('#calc-strike') === '8.0m' && await txt('#calc-main') === '오른쪽 0.40칸', await txt('.answer-box'));
   if (shots) await p.screenshot({ path: shots + '/8-calc-up.png' });
   ok('오르막은 칠 거리 기준 볼스피드', await txt('#calc-speed') === '약 3.5', await txt('#calc-speed'));
-  await p.selectOption('#green', '2.4'); ok('느린 그린은 더 세게 + 배수 기준 안내', await txt('#calc-speed') === '약 4.0' && (await txt('#calc-slope')).includes('매우 빠름 기준')); await p.selectOption('#green', '3.1');
-  await p.selectOption('#machine', 'tv31'); ok('투비전은 그린 고정', !(await p.locator('#green').isVisible())); ok('투비전 20배', await txt('#calc-strike') === '9.0m');
-  await p.locator('[data-up="0"]').tap(); ok('투비전 매우 빠름 내리막 15배', await txt('#calc-strike') === '2.0m' && (await txt('#calc-slope')).includes('라이를 더'));
-  await p.selectOption('#machine', 'custom'); await p.fill('#f-down', '8'); ok('직접 설정', await txt('#calc-strike') === '3.4m');
+  await pick(p, '#green', '2.4'); ok('느린 그린은 더 세게 + 배수 기준 안내', await txt('#calc-speed') === '약 4.0' && (await txt('#calc-slope')).includes('매우 빠름 기준')); await pick(p, '#green', '3.1');
+  await pick(p, '#machine', 'tv31'); ok('투비전은 그린 고정', !(await p.locator('#green').isVisible())); ok('투비전 20배', await txt('#calc-strike') === '9.0m');
+  await dir(p, 0); ok('투비전 매우 빠름 내리막 15배', await txt('#calc-strike') === '2.0m' && (await txt('#calc-slope')).includes('라이를 더'));
+  await pick(p, '#machine', 'custom'); await p.fill('#f-down', '8'); ok('직접 설정', await txt('#calc-strike') === '3.4m');
   await p.fill('#f-down', '99'); ok('잘못된 배수는 무시', await txt('#calc-strike') === '3.4m' && await p.locator('#f-down').getAttribute('aria-invalid') === 'true');
   if (shots) await p.screenshot({ path: shots + '/9-custom.png' });
-  await p.selectOption('#machine', 'nx'); await p.fill('#distance', '10'); await p.fill('#height', '0.3'); ok('10m 부근 안내', await txt('#calc-slope') === '10m 부근은 5.5m~7.0m 사이로 치세요', await txt('#calc-slope'));
-  await p.fill('#distance', '3'); await p.fill('#height', '0.5'); ok('0 이하는 살짝 대기만, 볼스피드 숨김', !(await p.locator('#speed-box').isVisible()) && await txt('#calc-strike') === '살짝 대기만');
-  await p.fill('#height', ''); ok('높이 빈칸 안내', await txt('#calc-main') === '높이 입력'); await p.fill('#height', '0.1');
+  await pick(p, '#machine', 'nx'); await enter(p, 'distance', '10'); await enter(p, 'height', '0.3'); ok('10m 부근 안내', await txt('#calc-slope') === '10m 부근은 5.5m~7.0m 사이로 치세요', await txt('#calc-slope'));
+  await enter(p, 'distance', '3'); await enter(p, 'height', '0.5'); ok('0 이하는 살짝 대기만, 볼스피드 숨김', !(await p.locator('#speed-box').isVisible()) && await txt('#calc-strike') === '살짝 대기만');
+  await enter(p, 'height', ''); ok('높이 빈칸 안내', await txt('#calc-main') === '높이 입력'); await enter(p, 'height', '0.1');
+  await lie(p, 'right'); await p.locator('[data-cup="4"]').tap(); await p.locator('[data-new]').tap();
+  ok('새 퍼팅: 높이·컵 초기화 후 거리로', await txt('#cups') === '0컵' && await txt('#height') === '평지' && await p.locator('.tabs [data-field=distance]').getAttribute('aria-pressed') === 'true');
+  for (const k of ['[data-key="6"]', '[data-key="."]', '[data-key="6"]', '[data-next]', '[data-flat]', '[data-side=left]', '[data-club="12"]']) await p.locator(k).tap();
+  ok('캡처와 같은 입력을 7번 눌러 완료', await txt('#calc-main') === '오른쪽 1.82칸', await txt('.answer-box'));
+  await p.locator('.tabs [data-field=distance]').tap(); await p.locator('[data-clear]').tap(); await p.locator('[data-next]').tap(); ok('거리를 비우고 넘어가면 이전 값', await txt('#distance') === '6.6m');
+  ok('휴대폰 키보드 안 뜸', await p.evaluate(() => !/INPUT/.test(document.activeElement.tagName)));
   await p.locator('[data-tab=chart]').tap(); await p.locator('[data-kind=strike]').tap();
   ok('칠 거리 표 5m', (await p.locator('#strikes tr').nth(1).innerText()).replace(/\s+/g, ' ').trim() === '5m 2 1.8 3 2.2 4 2.5 5 2.8 6.5 3.2 8 3.5 9.5 3.9', await p.locator('#strikes tr').nth(1).innerText());
   if (shots) await p.screenshot({ path: shots + '/10-chart.png' });
-  await p.reload(); await p.locator('[data-tab=calc]').tap(); ok('기계 선택 기억', await p.inputValue('#machine') === 'nx');
+  await p.reload(); await p.locator('[data-tab=calc]').tap(); ok('기계 선택 기억', (await txt('#machine-open')).startsWith('골프존 NX'));
   await p.locator('[data-tab=practice]').tap(); await p.locator('#slope').tap(); ok('높낮이 연습 켜기', !!(await data(p)).practice.q.h && await p.locator('.question .slope').isVisible());
   const Q = { distance: 5, side: 'left', cups: 3, unit: 'club', h: 0.2 };
   await seed(p, { slope: true, ...prac(Q, { step: 1 }) });
@@ -204,8 +223,8 @@ for (const [name, w, h] of [['갤럭시 소형', 360, 560], ['갤럭시 S', 360,
     return out; }, tag)));
   await scan('연습'); await p.locator('[data-move="-0.25"]').tap(); if (shots) await p.screenshot({ path: `${shots}/fit-${w}x${h}-${colorScheme}-a.png` });
   await p.locator('#action').tap(); await scan('채점'); if (shots) await p.screenshot({ path: `${shots}/fit-${w}x${h}-${colorScheme}-b.png` });
-  await p.locator('[data-tab=calc]').tap(); await p.selectOption('#machine', 'custom'); await p.fill('#distance', '10.5'); await p.fill('#height', '0.35'); await p.locator('[data-side=right]').tap(); await scan('계산 직접설정'); if (shots) await p.screenshot({ path: `${shots}/fit-${w}x${h}-${colorScheme}-c.png` });
-  await p.selectOption('#machine', 'nx'); await p.locator('[data-up="0"]').tap(); await scan('계산 내리막'); await p.fill('#distance', '2'); await p.fill('#cups', '36'); await scan('계산 최대');
+  await p.locator('[data-tab=calc]').tap(); await pick(p, '#machine', 'custom'); await enter(p, 'distance', '10.5'); await enter(p, 'height', '0.35'); await lie(p, 'right'); await scan('계산 컵판'); await p.locator('.tabs [data-field=height]').tap(); await scan('계산 숫자판'); if (shots) await p.screenshot({ path: `${shots}/fit-${w}x${h}-${colorScheme}-k.png` }); await p.locator('#machine-open').tap(); await scan('계산 직접설정'); if (shots) await p.screenshot({ path: `${shots}/fit-${w}x${h}-${colorScheme}-c.png` });
+  await pick(p, '#machine', 'nx'); await dir(p, 0); await scan('계산 내리막'); await enter(p, 'distance', '2'); await enter(p, 'cups', '36'); await scan('계산 최대');
   await p.locator('[data-tab=chart]').tap(); await p.locator('[data-kind=strike]').tap(); await scan('칠 거리 표'); if (shots) await p.screenshot({ path: `${shots}/fit-${w}x${h}-${colorScheme}-s.png` }); await p.locator('[data-kind=cups]').tap();
   await seed(p, { slope: true, ...prac({ distance: 23.7, side: 'right', cups: 9, unit: 'club', h: -0.35 }, { step: 1 }) }); await scan('높낮이1'); await p.locator('[data-move="-0.25"]').tap(); await p.locator('#action').tap(); await p.waitForTimeout(350); await p.locator('[data-strike="-2"]').tap(); await scan('높낮이2');
   await p.locator('#action').tap(); await scan('높낮이 채점'); if (shots) await p.screenshot({ path: `${shots}/fit-${w}x${h}-${colorScheme}-h.png` });
