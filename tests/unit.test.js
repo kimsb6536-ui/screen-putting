@@ -94,3 +94,10 @@ test('이전 버전 기록에 새 설정이 채워진다', () => {
   assert.equal(d.stats.total, 7); assert.equal(d.wrongs.length, 1); assert.deepEqual(d.calc, { distance: 8, side: 'right', cups: 4, height: 0, up: true });
   assert.equal(d.machine.id, 'nx'); assert.equal(d.slope, false);
 });
+
+test('볼스피드: 공개된 표 2개와 0.25m/s 이내', () => {
+  const T = { 3.1: [[3, 2.4], [5, 2.8], [10, 4.1], [15, 4.8], [20, 5.5]], 2.6: [[3.1, 2.2], [4.5, 2.7], [6.8, 3.5], [8.6, 4.1], [10.2, 4.4], [12.8, 4.8], [16.1, 5.3]] };
+  for (const g in T) for (const [d, v] of T[g]) assert.ok(Math.abs(C.ballSpeed(d, +g) - v) <= 0.25, `${g} ${d}m ${C.ballSpeed(d, +g)} vs ${v}`);
+  assert.equal(C.speedText(5, 3.1), '2.8'); assert.ok(C.ballSpeed(5, 2.4) > C.ballSpeed(5, 3.1)); assert.equal(C.ballSpeed(-1, 3.1), 0);
+  assert.equal(C.machineOf({ id: 'tv26', green: 3.1 }).green, 2.6); assert.equal(C.machineOf({ id: 'nx', green: 2.8 }).green, 2.8); assert.equal(C.machineOf({ id: 'nx' }).green, 3.1);
+});

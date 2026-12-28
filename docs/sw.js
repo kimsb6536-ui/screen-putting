@@ -1,5 +1,5 @@
 /* 오프라인 실행. VERSION은 tools/release.mjs가 파일 내용으로 자동 계산한다. 직접 고치지 말 것. */
-const VERSION = '7afead2a10';
+const VERSION = '62d45f0872';
 const PREFIX = 'screen-putting-';
 const FILES = ['./', 'style.css', 'js/calc.js', 'js/store.js', 'js/mat.js', 'js/app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-180.png'];

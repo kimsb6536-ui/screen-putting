@@ -94,7 +94,8 @@
     $('mini').textContent = retry ? `남은 오답 ${p.queue.length + (g ? 0 : 1)}개`
       : s.total ? `${s.total}문제\n${Math.round(s.correct / s.total * 100)}% · 연속 ${s.streak}` : '첫 문제';
     $('question').innerHTML = `<span>${p.q.distance.toFixed(1)}m</span><span>${C.sideText(p.q.side)} ${C.amountText(p.q)}</span>${p.q.h ? `<span class="slope">${C.heightText(p.q.h)}</span>` : ''}`;
-    $('readout').textContent = two ? (p.struck ? `칠 거리 ${p.strike.toFixed(1)}m` : `칠 거리를 정하세요 (지금 ${p.strike.toFixed(1)}m)`) : p.moved ? C.positionText(p.pos) : '공을 옮겨 보세요';
+    $('readout').textContent = two ? (p.struck ? `칠 거리 ${p.strike.toFixed(1)}m · 볼스피드 약 ${C.speedText(p.strike, machine().green)}` : `칠 거리를 정하세요 (지금 ${p.strike.toFixed(1)}m)`) : p.moved ? C.positionText(p.pos) : '공을 옮겨 보세요';
+    if (g) $('readout').textContent = `볼스피드 약 ${C.speedText(g.strike ? g.strike.correct : p.q.distance, machine().green)}m/s`;
     $('pad').hidden = !!g || two; $('strike-pad').hidden = !two; $('result').hidden = !g;
     if (g) {
       $('result').className = 'result' + (g.ok ? '' : ' bad');
@@ -173,7 +174,7 @@
     const d = parse($('distance'), C.LIMITS.distance), c = parse($('cups'), C.LIMITS.cups), side = D.calc.side;
     const h = parse($('height'), C.LIMITS.height), M = machine();
     document.querySelectorAll('[data-up]').forEach(b => b.setAttribute('aria-pressed', !!h && !!+b.dataset.up === D.calc.up));
-    $('strike-box').hidden = true; $('calc-slope').textContent = '\u00a0';
+    $('strike-box').hidden = $('speed-box').hidden = true; $('calc-slope').textContent = '\u00a0';
     document.querySelectorAll('[data-side]').forEach(b => b.setAttribute('aria-pressed', b.dataset.side === side));
     document.querySelectorAll('[data-club]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.club === c));
     if (d === null || c === null || h === null) {
@@ -190,15 +191,17 @@
     $('calc-where').textContent = C.describe(pos);
     $('calc-formula').textContent = C.formulaText({ distance: d, cups: c }) + (n > 3 ? ` · 좌우 ${n}칸 표시` : '');
     cMat.set({ half: n, ball: pos });
+    $('speed-box').hidden = false; $('calc-speed').textContent = '약 ' + C.speedText(d, M.green);
     if (h) {
       const signed = D.calc.up ? h : -h, s = C.strike(d, signed, M);
       $('strike-box').hidden = false;
       $('calc-strike').textContent = C.strikeText(s);
       $('calc-strike').className = s <= 0 ? 'word' : '';
+      if (s <= 0) $('speed-box').hidden = true; else $('calc-speed').textContent = '약 ' + C.speedText(s, M.green);
       const span = [d - h * M.downFar, d - h * M.down].map(C.strikeText);
       $('calc-slope').textContent = C.nearSwitch(d, signed, M)
         ? (d - h * M.downFar > 0 ? `10m 부근은 ${span[0]}~${span[1]} 사이로 치세요` : '10m 부근은 기준이 바뀝니다. 약하게 치세요')
-        : C.strikeFormula(d, signed, M) + (signed < 0 ? ' · 내리막은 라이를 더 보세요' : ' · ' + M.name);
+        : C.strikeFormula(d, signed, M) + (signed < 0 ? ' · 내리막은 라이를 더 보세요' : ' · ' + (M.downFar && M.green !== 3.1 ? '배수는 매우 빠름 기준' : M.name));
     }
   }
   const bump = (el, by, limits, fallback) => {
@@ -232,8 +235,14 @@
   const selects = document.querySelectorAll('.machine');
   function drawMachine() {
     selects.forEach(s => { s.value = C.MACHINES[D.machine.id] ? D.machine.id : 'nx'; });
-    document.querySelectorAll('.factor').forEach(f => { f.hidden = D.machine.id !== 'custom'; });
+    document.querySelector('.factor').hidden = D.machine.id !== 'custom';
+    greens.forEach(s => { s.hidden = machine().fixedGreen; s.value = D.machine.green; });
   }
+  const greens = document.querySelectorAll('.green');
+  greens.forEach(s => {
+    s.innerHTML = C.GREENS.map(([v, name]) => `<option value="${v}">그린 ${name}</option>`).join('');
+    s.onchange = () => { D.machine.green = +s.value; store.save(); drawMachine(); VIEWS[D.tab](); };
+  });
   selects.forEach(s => {
     s.innerHTML = Object.entries(C.MACHINES).map(([id, m]) => `<option value="${id}">${m.name}</option>`).join('');
     s.onchange = () => { D.machine.id = s.value; machineChanged(); };
@@ -259,15 +268,15 @@
   const tMat = PuttMat.create($('chart-mat'), '선택한 거리에서 위치별 컵 수를 표시한 매트');
   const DISTANCES = [4, 5, 6, 7, 8, 10, 12, 14, 16, 18, 20, 25, 30];
   const PARTS = [0.25, 0.5, 0.75, 1, 2];
-  const HEIGHTS = [-0.3, -0.2, -0.1, 0.1, 0.2, 0.3];
+  const HEIGHTS = [-0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3];
   function drawChart() {
     const byStrike = D.chartKind === 'strike', M = machine();
     document.querySelectorAll('[data-kind]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.kind === 'strike') === byStrike));
     $('chart-cups').hidden = byStrike; $('chart-strike').hidden = !byStrike;
     if (byStrike) {
       $('strikes').innerHTML = DISTANCES.map(d => `<tr><td>${d}m</td>${HEIGHTS.map(h => {
-        const s = C.strike(d, h, M); return s <= 0 ? '<td class="soft">살짝</td>' : `<td>${C.trim(C.round1(s))}</td>`; }).join('')}</tr>`).join('');
-      $('strike-note').textContent = `칠 거리(m)입니다. 오르막 ${M.up}배, 내리막 ${M.down}배` + (M.downFar ? `(${M.farFrom}m 이상 ${M.downFar}배)` : '') + ' 기준입니다.';
+        const s = C.strike(d, h, M); return s <= 0 ? '<td class="soft">살짝</td>' : `<td>${C.trim(C.round1(s))}<small>${C.speedText(s, M.green)}</small></td>`; }).join('')}</tr>`).join('');
+      $('strike-note').textContent = `큰 숫자는 칠 거리(m), 작은 숫자는 대략의 볼스피드(m/s)입니다. 오르막 ${M.up}배, 내리막 ${M.down}배` + (M.downFar ? `(${M.farFrom}m 이상 ${M.downFar}배)` : '') + ' 기준입니다.';
       return;
     }
     if (!DISTANCES.includes(D.chart)) D.chart = 4;

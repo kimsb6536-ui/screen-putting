@@ -30,11 +30,16 @@
      downFar는 farFrom(m) 이상 내리막에만 쓰는 배수. 프렌즈·SG는 확인된 값이 없어 직접 설정으로 둔다. */
   const MACHINES = {
     nx:     { name: '골프존 NX', up: 15, down: 10, downFar: 15, farFrom: 10 },
-    tv26:   { name: '골프존 투비전 · 약간 빠름', up: 20, down: 10 },
-    tv31:   { name: '골프존 투비전 · 매우 빠름', up: 20, down: 15 },
+    tv26:   { name: '골프존 투비전 · 약간 빠름', up: 20, down: 10, green: 2.6 },
+    tv31:   { name: '골프존 투비전 · 매우 빠름', up: 20, down: 15, green: 3.1 },
     custom: { name: '직접 설정 (프렌즈·SG 등)', up: 15, down: 10 }
   };
-  const machineOf = m => (m && m.id === 'custom') ? Object.assign({}, MACHINES.custom, { up: m.up, down: m.down }) : MACHINES[m && m.id] || MACHINES.nx;
+  /* 투비전은 이름에 그린 빠르기가 정해져 있고, 나머지는 고른 값(m.green)을 쓴다 */
+  const machineOf = m => {
+    const base = MACHINES[m && m.id] || MACHINES.nx;
+    return Object.assign({}, base, base === MACHINES.custom ? { up: m.up, down: m.down } : null,
+      { green: base.green || (m && m.green) || 3.1, fixedGreen: !!base.green });
+  };
 
   /* height: 오르막 양수, 내리막 음수(m). 결과가 0 이하면 살짝 대기만 하는 퍼팅이다. */
   function factorFor(distance, height, M) {
@@ -48,6 +53,14 @@
     const error = Math.abs(value - correct);
     return { error, ok: error <= strikeTolerance(correct) + 1e-9 };
   }
+  /* 볼스피드(m/s) 어림값. 구르는 거리 = SPEED_K × 그린 스피드 × 속도² 이므로 거꾸로 푼다.
+     SPEED_K는 공개된 골프존 표 2개(매우 빠름 5점, 약간 빠름 7점)에 맞춘 값이며 표와의 차이는 0.25m/s 이내다.
+     distance에는 높낮이를 보정한 칠 거리를 넣는다. */
+  const SPEED_K = 0.205;
+  const GREENS = [[2.4, '보통'], [2.6, '약간 빠름'], [2.8, '빠름'], [3.1, '매우 빠름']];
+  const ballSpeed = (distance, green) => (distance > 0 ? Math.sqrt(distance / (SPEED_K * green)) : 0);
+  const speedText = (distance, green) => ballSpeed(distance, green).toFixed(1);
+
   const round1 = n => Math.round(n * 10 + 1e-7) / 10;
   const strikeText = s => (s <= 0 ? '살짝 대기만' : round1(s).toFixed(1) + 'm');
   const heightText = h => (h > 0 ? '오르막 ' : '내리막 ') + Math.abs(h).toFixed(2) + 'm';
@@ -133,7 +146,7 @@
     throw new Error('문제를 만들 수 없습니다');
   }
 
-  const api = { MACHINES, machineOf, strike, nearSwitch, strikeTolerance, gradeStrike, strikeText, heightText, strikeFormula, round1,
+  const api = { GREENS, ballSpeed, speedText, MACHINES, machineOf, strike, nearSwitch, strikeTolerance, gradeStrike, strikeText, heightText, strikeFormula, round1,
     CUPS_PER_CLUB, TOLERANCE, MIN_ANSWER, LIMITS, CLUBS, LEVELS, answer, grade, cupsAt, halfCellsFor,
     clubName, amountText, sideText, positionText, formulaText, describe, sameQuestion, makeQuestion, trim };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

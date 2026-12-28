@@ -6,7 +6,7 @@
   const emptyStats = () => ({ total: 0, correct: 0, wrong: 0, errorSum: 0, streak: 0, best: 0 });
   const defaults = () => ({ stats: emptyStats(), wrongs: [], level: 'normal', tab: 'practice', practice: null,
     calc: { distance: 4.4, side: 'left', cups: 2, height: 0, up: true }, chart: 4, chartKind: 'cups',
-    slope: false, machine: { id: 'nx', up: 15, down: 10 } });
+    slope: false, machine: { id: 'nx', up: 15, down: 10, green: 3.1 } });
 
   function create(storage, calc) {
     let data = defaults(), persistent = true;
